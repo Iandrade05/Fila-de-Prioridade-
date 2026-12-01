@@ -1,10 +1,8 @@
 """
-Regras de negocio da fila de prioridade da clinica de ortopedia.
+Regras de negócio da fila de prioridade da clínica de ortopedia.
 
-Concentra aqui tudo que e' "politica de atendimento": as cores do protocolo
-de Manchester, os pesos de criticidade, os SLAs, o bonus de prioridade legal
-e o envelhecimento (bonus de espera). Separar essas regras do resto do
-sistema permite ajusta-las sem tocar na estrutura de dados da fila.
+Centraliza as classificações de risco, os pesos de criticidade,
+os SLAs, a prioridade legal e o envelhecimento da fila.
 """
 
 from __future__ import annotations
@@ -15,18 +13,22 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Cor:
-    """Uma classificacao de risco do protocolo de Manchester."""
+    """
+    Representa uma classificação de risco do protocolo de Manchester.
+    Armazena as características de cada cor.
+    O frozen=True impede a alteração dos atributos após a criação.
+    """
 
-    chave: str          # identificador interno, em minusculas
-    nome: str           # nome exibido na interface
-    rotulo_sql: str     # valor gravado na coluna cor do banco
-    peso: int           # peso base de criticidade
-    sla_min: int        # tempo maximo de espera, em minutos (0 = imediato)
-    atendimento_min: int  # duracao media da consulta, em minutos
-    hex: str            # cor usada na interface
+    chave: str             # Identificador interno
+    nome: str              # Nome exibido na interface
+    rotulo_sql: str        # Identificador no banco de dados
+    peso: int              # Peso base de criticidade
+    sla_min: int           # Tempo máximo de espera
+    atendimento_min: int   # Duração média da consulta
+    hex: str               # Cor utilizada na interface
 
 
-# Ordem oficial, do mais grave para o menos grave.
+# Classificações de risco, da maior para a menor gravidade.
 CORES: dict[str, Cor] = {
     "vermelho": Cor("vermelho", "Vermelho", "VERMELHO", 1000, 0, 25, "#C62828"),
     "laranja": Cor("laranja", "Laranja", "LARANJA", 400, 10, 18, "#E8892F"),
@@ -37,26 +39,26 @@ CORES: dict[str, Cor] = {
 
 ORDEM_CORES: list[str] = ["vermelho", "laranja", "amarelo", "verde", "azul"]
 
-# Teto de criticidade POR FAIXA. Cada cor e' limitada a um ponto abaixo do
-# peso da cor imediatamente mais grave, de modo que o envelhecimento jamais
-# inverte a ordem clinica do protocolo de Manchester.
+# Teto de criticidade por faixa.
+# Na política estrita, cada cor é limitada a um ponto abaixo
+# do peso da classificação imediatamente mais grave.
 #
-# Fundamentacao: a Portaria GM/MS n. 2.048/2002 e o Acolhimento com
-# Classificacao de Risco exigem ordenacao por gravidade; o Estatuto da Pessoa
-# Idosa (Lei n. 13.466/2017, art. 15, par. 7) condiciona a preferencia legal a
-# ausencia de emergencia. Sem este teto, um paciente azul alcancaria a faixa
-# laranja apos 350 minutos de espera e seria chamado antes de um laranja
-# recem-triado — o que contraria a classificacao de risco.
+# Fundamentação adotada pelo projeto:
+# Portaria GM/MS n. 2.048/2002, Acolhimento com Classificação
+# de Risco e Estatuto da Pessoa Idosa (Lei n. 13.466/2017).
 #
-# O vermelho nao tem teto: nada o ultrapassa.
-# Limite da politica com escalonamento: um ponto abaixo do peso do vermelho.
+# O vermelho não possui teto.
+# Na política com escalonamento, as demais cores possuem
+# um limite geral de 999 pontos.
+
 TETO_EMERGENCIA = CORES["vermelho"].peso - 1
 
 TETOS: dict[str, int | None] = {}
 for _i, _chave in enumerate(ORDEM_CORES):
     TETOS[_chave] = None if _i == 0 else CORES[ORDEM_CORES[_i - 1]].peso - 1
 
-# Cenarios prontos para demonstracao (chegadas por hora e nº de consultorios).
+
+# Cenários de simulação: chegadas por hora e número de consultórios.
 CENARIOS: dict[str, dict] = {
     "Dia calmo": {
         "vermelho": 0.5, "laranja": 2.0, "amarelo": 4.0,
@@ -72,19 +74,19 @@ CENARIOS: dict[str, dict] = {
     },
 }
 
-HORA_ABERTURA = 7 * 60  # a simulacao comeca as 07:00
+HORA_ABERTURA = 7 * 60  # A simulação começa às 07:00.
 
 
 def sortear_bonus_legal(gerador: random.Random | None = None) -> int:
     """
-    Sorteia o bonus de prioridade legal de um paciente que chega.
+    Sorteia o bônus de prioridade legal na chegada do paciente.
 
-    Reproduz a distribuicao usada no estudo de caso:
-      - 5% recebem +50  (prioridade especial: idoso 80+, gestante de risco)
-      - 15% recebem +30 (prioridade comum: idoso 60+, PCD, crianca de colo)
-      - 80% recebem 0   (sem prioridade legal)
+    Distribuição utilizada na simulação:
+    - 5% recebem 50 pontos (prioridade especial).
+    - 15% recebem 30 pontos (prioridade comum).
+    - 80% não recebem bônus.
 
-    O bonus e' fixo por paciente: e' sorteado na chegada e nunca muda.
+    O bônus permanece fixo durante a simulação.
     """
     rnd = gerador or random
     sorteio = rnd.random()
@@ -103,29 +105,21 @@ def calcular_criticidade(
     teto_por_faixa: bool = True,
 ) -> int:
     """
-    Calcula a criticidade atual de um paciente.
+    Calcula a prioridade atual do paciente pela soma do peso
+    da classificação de risco, bônus legal e bônus de espera.
 
-        criticidade = peso da cor + bonus legal + minutos de espera
+    Quando o envelhecimento está habilitado, cada minuto de
+    espera acrescenta um ponto à criticidade.
 
-    O terceiro termo e' o *envelhecimento* (bonus de espera): cada minuto
-    na fila soma um ponto, o que impede a inanicao dos pacientes de menor
-    gravidade. Quando o envelhecimento esta desligado, a criticidade fica
-    estatica e as cores baixas podem nunca ser chamadas.
+    Política estrita (teto_por_faixa=True):
+        Respeita o limite de cada classificação de risco,
+        preservando a ordem clínica entre as cores.
 
-    O argumento teto_por_faixa escolhe a POLITICA DE PRIORIDADE:
+    Política com escalonamento (teto_por_faixa=False):
+        Permite ultrapassar outras faixas de criticidade,
+        buscando reduzir a inanição na fila.
 
-    - True  — politica estrita. Cada cor e' limitada ao teto da sua faixa
-      (TETOS): um verde nunca passa de 199, um amarelo nunca de 399. O
-      envelhecimento ordena DENTRO da classificacao de risco e jamais
-      inverte a ordem clinica entre cores. E' a leitura fiel do Acolhimento
-      com Classificacao de Risco.
-
-    - False — politica com escalonamento. O unico limite e' o do vermelho
-      (TETO_EMERGENCIA): a espera pode levar um paciente de uma faixa a
-      outra. Combate a inanicao com mais forca, ao custo de inverter a
-      ordem de Manchester depois de algumas horas de espera.
-
-    O vermelho nunca tem teto em nenhuma das duas: nada o ultrapassa.
+    Em ambas as políticas, o vermelho mantém a maior prioridade.
     """
     base = CORES[cor].peso + bonus_legal
     if envelhecimento:
@@ -138,11 +132,10 @@ def calcular_criticidade(
 
 def faixa_criticidade(criticidade: int) -> str:
     """
-    Converte uma criticidade numerica na cor equivalente.
+    Converte a pontuação de criticidade em uma cor equivalente.
 
-    Serve para mostrar na interface a prioridade *atual* do paciente: um
-    azul que esperou 120 minutos aparece com o preenchimento de um amarelo,
-    mesmo mantendo a cor original da triagem.
+    Utilizada para representar visualmente a prioridade atual
+    do paciente, sem alterar sua classificação original.
     """
     if criticidade >= 1000:
         return "vermelho"
@@ -156,15 +149,26 @@ def faixa_criticidade(criticidade: int) -> str:
 
 
 def sla_estourado(cor: str, minutos_esperando: int) -> bool:
-    """Indica se a espera ja ultrapassou o SLA da cor."""
+    """
+    Verifica se o paciente ultrapassou o prazo máximo de espera
+    correspondente à sua classificação de risco.
+
+    Retorna True quando o prazo é ultrapassado.
+    Para o vermelho, qualquer espera indica atraso.
+    """
     sla = CORES[cor].sla_min
-    if sla == 0:  # vermelho: atendimento imediato
+    if sla == 0:
         return minutos_esperando > 0
     return minutos_esperando > sla
 
 
 def sla_em_risco(cor: str, minutos_esperando: int) -> bool:
-    """Indica se a espera passou de 80% do SLA sem ter estourado ainda."""
+    """
+    Verifica se o paciente atingiu pelo menos 80% do prazo
+    máximo de espera, sem ultrapassá-lo.
+
+    Permite identificar pacientes próximos do limite de SLA.
+    """
     sla = CORES[cor].sla_min
     if sla == 0:
         return False
@@ -172,12 +176,18 @@ def sla_em_risco(cor: str, minutos_esperando: int) -> bool:
 
 
 def texto_sla(cor: str) -> str:
-    """Formata o SLA da cor para exibicao."""
+    """
+    Formata o prazo de atendimento para exibição na interface.
+    Retorna 'imediato' para o vermelho ou o prazo em minutos.
+    """
     sla = CORES[cor].sla_min
     return "imediato" if sla == 0 else f"{sla} min"
 
 
 def formatar_hora(minuto: int) -> str:
-    """Converte o minuto da simulacao em horario de relogio (HH:MM)."""
+    """
+    Converte o tempo decorrido na simulação em horário HH:MM,
+    considerando o início do funcionamento da clínica às 07:00.
+    """
     total = HORA_ABERTURA + minuto
     return f"{(total // 60) % 24:02d}:{total % 60:02d}"
