@@ -1,0 +1,16 @@
+# Tema da aplicação — mantém a identidade visual alinhada aos slides do projeto.
+[theme]
+base = "light"
+primaryColor = "#2B63A6"
+backgroundColor = "#F6F5F1"
+secondaryBackgroundColor = "#FDFCF9"
+textColor = "#1C2024"
+font = "sans serif"
+
+[client]
+# Esconde o menu e o botão Deploy durante a apresentação.
+toolbarMode = "minimal"
+showErrorDetails = true
+
+[server]
+headless = false
