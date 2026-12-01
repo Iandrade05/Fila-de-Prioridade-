@@ -95,37 +95,40 @@ python experimento.py             # efeito do envelhecimento sobre a inanição
 python experimento_capacidade.py  # efeito da capacidade sobre o SLA
 Ambos imprimem tabelas prontas em Markdown.
 
-Estrutura do projeto
+Organização dos arquivos
 .
-├── app.py                      Interface Streamlit
-├── regras.py                   Cores, pesos, SLAs e cálculo de criticidade
-├── fila.py                     Paciente e FilaPrioridade (heap binário)
-├── simulador.py                Motor da simulação e auditoria
-├── db.py                       Persistência opcional em PostgreSQL
-├── experimento.py              Experimento 1 — envelhecimento
-├── experimento_capacidade.py   Experimento 2 — capacidade
-├── schema.sql                  Tabelas, índices e view
-├── logs.sql                    Log de auditoria (substituído pelo export)
-├── consultas.sql               Consultas de análise
-├── requirements.txt            Dependências
-├── .streamlit/config.toml      Tema da interface
+├── app.py                      interface Streamlit
+├── regras.py                   cores, pesos, SLAs e cálculo de criticidade
+├── fila.py                     Paciente e FilaPrioridade
+├── simulador.py                motor da simulação e auditoria
+├── db.py                       persistência em PostgreSQL (opcional)
+├── experimento.py
+├── experimento_capacidade.py
+├── experimento_legal.py
+├── schema.sql                  tabelas, índices e view
+├── logs.sql                    log de auditoria
+├── consultas.sql               consultas de análise
+├── requirements.txt
+├── .gitignore
+├── .streamlit/config.toml      tema da interface
 └── docs/
-    ├── relatorio_tecnico.md    Relatório técnico
-    ├── dicionario.md           Dicionário de classes e métodos
-    └── diagrama_classes.png    Diagrama de classes UML
-Documentação
-Documento	Conteúdo
-docs/relatorio_tecnico.md	Problema, regras de negócio, justificativa do algoritmo, experimentos e limitações
-docs/dicionario.md	Todas as classes, métodos, estruturas de dados e complexidades
-docs/diagrama_classes.png	Diagrama UML com atributos, métodos, modificadores de acesso e relacionamentos
-Resolução de problemas
-Sintoma	Causa provável
-ModuleNotFoundError: streamlit	O ambiente virtual não está ativo, ou faltou pip install -r requirements.txt
-Página em branco	O app.py não foi salvo, ou o servidor está rodando em outra pasta
-A tela não reflete mudanças no código	Mudanças em fila.py, regras.py, simulador.py ou db.py exigem reiniciar o servidor (Ctrl + C e streamlit run app.py)
-ConnectionResetError: [WinError 10054]	O navegador fechou a conexão. Inofensivo — não afeta a simulação
-O Streamlit sobe na porta 8502	Já existe um servidor rodando na 8501. Encerre o anterior
+Os três experimento_*.py são os testes controlados descritos na seção anterior. O logs.sql versionado aqui é só um exemplo do formato: na entrega ele é substituído pelo arquivo que o próprio simulador exporta.
+
+Dentro de docs/ ficam o relatório técnico, com o problema, as regras de negócio, a justificativa do algoritmo e os resultados dos experimentos; o dicionário de classes e métodos, que detalha cada atributo, cada método e a complexidade de cada operação da fila; e o diagrama de classes UML, com os modificadores de acesso e os relacionamentos entre as onze classes.
+
+Se algo der errado
+ModuleNotFoundError: streamlit — o ambiente virtual não está ativo, ou as dependências não foram instaladas. Confira se a linha do terminal começa com (.venv) e rode pip install -r requirements.txt.
+
+A página abre em branco. Normalmente é o servidor rodando em outra pasta. Confira com cd (sem argumentos no Windows) se você está em Sergio A3 final.
+
+Mudei o código e a tela não mudou. O Streamlit recarrega o app.py sozinho, mas não os módulos que ele importa. Se você mexeu em fila.py, regras.py, simulador.py ou db.py, pare o servidor com Ctrl + C e suba de novo.
+
+ConnectionResetError: [WinError 10054] no terminal. É o navegador fechando a conexão, normalmente porque a aba foi fechada ou recarregada. A simulação não é afetada e dá para ignorar.
+
+O Streamlit subiu na porta 8502. Já tem um servidor ocupando a 8501. Feche a janela do terminal antigo e rode de novo.
+
 Equipe
 André Assis, Enzo Couto, Elvis Júnior, Ian Andrade, Igor Ichikawa
+André Assis · Enzo Couto · Elvis Júnior · Ian Andrade · Igor Ichikawa
 
-Projeto desenvolvido para a avaliação A3 de Algoritmos & Programação Orientada a Objetos — UNIFACS.
+Projeto desenvolvido para a avaliação A3 de Algoritmos & Programação Orientada a Objetos — [__ instituição], [__ semestre].
