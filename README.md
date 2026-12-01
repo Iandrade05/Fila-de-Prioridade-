@@ -119,7 +119,7 @@ Dentro de docs/ ficam o relatório técnico, com o problema, as regras de negóc
 Se algo der errado
 ModuleNotFoundError: streamlit — o ambiente virtual não está ativo, ou as dependências não foram instaladas. Confira se a linha do terminal começa com (.venv) e rode pip install -r requirements.txt.
 
-A página abre em branco. Normalmente é o servidor rodando em outra pasta. Confira com cd (sem argumentos no Windows) se você está em Sergio A3 final.
+A página abre em branco. Normalmente é o servidor rodando em outra pasta.
 
 Mudei o código e a tela não mudou. O Streamlit recarrega o app.py sozinho, mas não os módulos que ele importa. Se você mexeu em fila.py, regras.py, simulador.py ou db.py, pare o servidor com Ctrl + C e suba de novo.
 
