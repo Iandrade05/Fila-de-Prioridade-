@@ -131,4 +131,4 @@ Equipe
 André Assis, Enzo Couto, Elvis Júnior, Ian Andrade, Igor Ichikawa
 André Assis · Enzo Couto · Elvis Júnior · Ian Andrade · Igor Ichikawa
 
-Projeto desenvolvido para a avaliação A3 de Algoritmos & Programação Orientada a Objetos — [__ instituição], [__ semestre].
+Projeto desenvolvido para a avaliação A3 de Algoritmos & Programação Orientada a Objetos — UNIFACS.
